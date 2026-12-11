@@ -2,76 +2,989 @@
 <html lang="th">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>คำนวณปริมาณสี (ผนัง / ฝ้า)</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คำนวณปริมาณสี 3D (ผนัง / ฝ้า) — CTE-HOME</title>
   <!-- สร้างขึ้นโดย CTE-HOME | ใช้ภายใน CTE-HOME เท่านั้น -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    #canvas3d {
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas3d:active {
+      cursor: grabbing;
+    }
+    .swatch-btn.active {
+      transform: scale(1.12);
+      box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2563eb;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
 </head>
-<body>
-  <div class="container">
-    <div class="card">
-      <h2>คำนวณปริมาณสี</h2>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
 
-      <div class="field">
-        <label for="areaType">ประเภทพื้นที่</label>
-        <select id="areaType" aria-label="เลือกประเภทพื้นที่">
-          <option value="wall">ผนัง</option>
-          <option value="ceiling">ฝ้าเพดาน</option>
-        </select>
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white px-4 py-3 shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center shadow-inner">
+          <i data-lucide="paint-roller" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight tracking-tight">คำนวณปริมาณสี 3D (ผนัง / ฝ้า)</h1>
+          <p class="text-xs text-slate-400">ระบบจำลองห้อง 3 มิติ &amp; คำนวณสีอัตโนมัติ • CTE-HOME</p>
+        </div>
       </div>
+      <div class="flex items-center gap-2">
+        <button id="loadSampleBtn" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+          <i data-lucide="home" class="w-4 h-4"></i>
+          <span>ห้องตัวอย่าง</span>
+        </button>
+        <button id="clearBtn" type="button" class="inline-flex items-center gap-1.5 text-xs sm:text-sm bg-rose-600/90 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>ล้างค่า</span>
+        </button>
+      </div>
+    </div>
+  </header>
 
-      <div class="field add-area">
-        <h3 id="addTitle">เพิ่มผนัง</h3>
-        <div class="input-row">
-          <div class="input-col">
-            <label id="labelWidth" for="width">กว้าง (เมตร)</label>
-            <input type="number" id="width" step="0.01" min="0" placeholder="เช่น 5.00" />
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left Column: 3D Interactive Viewport -->
+    <section class="lg:col-span-7 flex flex-col gap-3">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+        <!-- 3D Toolbar -->
+        <div class="px-3 sm:px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="camIsoBtn" type="button" class="cam-btn px-2.5 py-1 text-xs font-medium rounded-md bg-blue-600 text-white transition">มุมมอง 3D</button>
+            <button id="camTopBtn" type="button" class="cam-btn px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition">มุมบน</button>
+            <button id="camInsideBtn" type="button" class="cam-btn px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition">ภายในห้อง</button>
           </div>
-          <div class="input-col">
-            <label id="labelHeight" for="height">สูง (เมตร)</label>
-            <input type="number" id="height" step="0.01" min="0" placeholder="เช่น 3.00" />
+          <div class="flex items-center gap-2">
+            <button id="toggleCeilingBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition" title="ซ่อน/แสดงฝ้าเพดานใน 3D">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              <span id="toggleCeilingLabel">ซ่อนฝ้า</span>
+            </button>
+            <button id="autoRotateBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 transition" title="หมุนอัตโนมัติ">
+              <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+              <span>หมุน</span>
+            </button>
           </div>
         </div>
-        <div class="controls">
-          <button id="addBtn" class="btn btn-primary">➕ เพิ่มแถว</button>
-          <button id="clearBtn" class="btn btn-neutral">🧹 ล้างค่า</button>
+
+        <!-- 3D Canvas Container -->
+        <div id="viewportContainer" class="relative w-full h-[340px] sm:h-[440px] lg:h-[500px] bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900">
+          <canvas id="canvas3d" class="w-full h-full block"></canvas>
+
+          <!-- Floating HUD: Live Area Badge -->
+          <div class="absolute top-3 left-3 pointer-events-none flex flex-col gap-1.5">
+            <div class="bg-slate-950/75 backdrop-blur-md text-white px-3 py-1.5 rounded-lg border border-white/10 text-xs shadow">
+              <div class="text-slate-400 text-[11px]">พื้นที่ทาสีสุทธิ</div>
+              <div class="text-base font-bold text-amber-400"><span id="hudNetArea">0.00</span> ตร.ม.</div>
+            </div>
+            <div id="hudSelectedBadge" class="hidden bg-blue-600/90 backdrop-blur-md text-white px-3 py-1 rounded-lg text-xs shadow font-medium"></div>
+          </div>
+
+          <!-- Floating HUD: Controls Hint -->
+          <div class="absolute bottom-3 left-3 pointer-events-none bg-slate-950/65 backdrop-blur-sm text-slate-300 px-2.5 py-1 rounded-md text-[11px] border border-white/10">
+            ลากเพื่อหมุน • เลื่อนเพื่อซูม • คลิกผนังเพื่อเลือก
+          </div>
+
+          <!-- Empty State Overlay -->
+          <div id="empty3dOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-300 pointer-events-none p-6 text-center">
+            <i data-lucide="box" class="w-12 h-12 text-slate-500 mb-2"></i>
+            <p class="text-sm font-medium">ยังไม่มีรายการผนังหรือฝ้าเพดาน</p>
+            <p class="text-xs text-slate-400 mt-1">เพิ่มขนาดผนัง/ฝ้าทางด้านขวา หรือกด "ห้องตัวอย่าง"</p>
+          </div>
+        </div>
+
+        <!-- Paint Color Simulator Bar -->
+        <div class="px-4 py-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span class="text-xs font-semibold text-slate-600 flex items-center gap-1">
+              <i data-lucide="palette" class="w-3.5 h-3.5 text-blue-600"></i>
+              จำลองสีผนัง:
+            </span>
+            <div id="wallSwatches" class="flex items-center gap-2">
+              <button type="button" class="swatch-btn active w-6 h-6 rounded-full border border-slate-300 transition" data-color="#f1efe7" style="background:#f1efe7" title="ขาวควันบุหรี่"></button>
+              <button type="button" class="swatch-btn w-6 h-6 rounded-full border border-slate-300 transition" data-color="#e8dcc8" style="background:#e8dcc8" title="ครีมมินิมอล"></button>
+              <button type="button" class="swatch-btn w-6 h-6 rounded-full border border-slate-300 transition" data-color="#cbd5e1" style="background:#cbd5e1" title="เทาโมเดิร์น"></button>
+              <button type="button" class="swatch-btn w-6 h-6 rounded-full border border-slate-300 transition" data-color="#bfdbfe" style="background:#bfdbfe" title="ฟ้าพาสเทล"></button>
+              <button type="button" class="swatch-btn w-6 h-6 rounded-full border border-slate-300 transition" data-color="#bbf7d0" style="background:#bbf7d0" title="เขียวมิ้นต์"></button>
+              <button type="button" class="swatch-btn w-6 h-6 rounded-full border border-slate-300 transition" data-color="#fed7aa" style="background:#fed7aa" title="พีชอบอุ่น"></button>
+            </div>
+            <label class="inline-flex items-center gap-1 text-xs text-slate-500 cursor-pointer ml-1" title="เลือกสีเอง">
+              <input id="customWallColor" type="color" value="#f1efe7" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent p-0" />
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-600">สีฝ้า:</span>
+            <input id="customCeilingColor" type="color" value="#ffffff" class="w-6 h-6 rounded cursor-pointer border border-slate-300 bg-transparent p-0" title="เลือกสีฝ้าเพดาน" />
+          </div>
         </div>
       </div>
 
-      <div class="field">
-        <h3>รายการพื้นที่</h3>
-        <ul id="wallList" aria-live="polite" class="list"></ul>
+      <!-- 3D Legend & Visual Note -->
+      <div class="bg-white rounded-xl border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+        <div class="flex items-center gap-4 flex-wrap">
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-slate-300 border border-slate-400 inline-block"></span> ผนัง</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-white border border-slate-400 inline-block"></span> ฝ้าเพดาน</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-sky-400/70 border border-sky-600 inline-block"></span> ช่องเปิด (ประตู/หน้าต่าง)</span>
+        </div>
+        <span class="text-slate-400">สเกล 1 หน่วย = 1 เมตร</span>
+      </div>
+    </section>
+
+    <!-- Right Column: Inputs, List & Paint Calculation -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- Add Area Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="plus-square" class="w-4 h-4 text-blue-600"></i>
+            <span id="addTitle">เพิ่มผนัง</span>
+          </h2>
+          <select id="areaType" aria-label="เลือกประเภทพื้นที่" class="text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="wall">ผนัง (กว้าง × สูง)</option>
+            <option value="ceiling">ฝ้าเพดาน (กว้าง × ยาว)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mb-3">
+          <div>
+            <label id="labelWidth" for="width" class="block text-xs font-medium text-slate-600 mb-1">กว้าง (เมตร)</label>
+            <input type="number" id="width" step="0.01" min="0.1" placeholder="เช่น 5.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label id="labelHeight" for="height" class="block text-xs font-medium text-slate-600 mb-1">สูง (เมตร)</label>
+            <input type="number" id="height" step="0.01" min="0.1" placeholder="เช่น 3.00" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+
+        <button id="addBtn" type="button" class="w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-semibold text-sm py-2.5 px-4 rounded-xl shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>เพิ่มเข้าโมเดล 3D</span>
+        </button>
+        <p id="inputError" class="hidden text-xs text-rose-600 mt-2 font-medium"></p>
       </div>
 
-      <div class="field">
-        <label for="coatCount">จำนวนเที่ยวทับหน้า (Coat count)</label>
-        <input type="number" id="coatCount" min="1" step="1" value="2" />
+      <!-- Area List Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i>
+            รายการพื้นที่ (<span id="itemCount">0</span>)
+          </h3>
+          <span class="text-xs text-slate-500">คลิกเพื่อไฮไลต์ใน 3D</span>
+        </div>
+        <ul id="wallList" aria-live="polite" class="space-y-2 max-h-48 overflow-y-auto custom-scroll pr-1"></ul>
       </div>
 
-      <div class="field">
-        <label for="exclude">พื้นที่ที่ไม่ทา (ประตู/หน้าต่าง) — รวม (ตร.ม.)</label>
-        <input type="number" id="exclude" step="0.01" min="0" placeholder="เช่น 2.50" />
-      </div>
-
-      <div id="resultWrapper" class="result-wrapper" aria-live="polite" style="display:none;">
-        <h3>ประมาณการใช้สี</h3>
-        <div id="paintResult" class="output">—</div>
-        <div class="note" id="noteBox" role="note">
-          * หมายเหตุ: ปริมาณสีที่แสดงผลได้หักพื้นที่ประตู/หน้าต่างแล้ว (ถ้าใส่ค่า)<br><br>
-          <strong>สำหรับห้องใหม่</strong><br>
-          - ทาสีรองพื้นจำนวน 1 เที่ยว ทิ้งไว้อย่างน้อย 2 ชั่วโมง ก่อนทาสีทับหน้า<br>
-          - ทาสีทับหน้าจำนวน 2 เที่ยว โดยทาสีทับหน้ารอบแรกทิ้งไว้ 2 ชั่วโมง แล้วทาสีทับหน้ารอบที่ 2 เพื่อการกลบมิดที่ดีเยี่ยม
+      <!-- Paint Parameters Card -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label for="coatCount" class="block text-xs font-medium text-slate-600 mb-1">จำนวนเที่ยวทับหน้า</label>
+          <input type="number" id="coatCount" min="1" step="1" value="2" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label for="exclude" class="block text-xs font-medium text-slate-600 mb-1">หักประตู/หน้าต่าง (ตร.ม.)</label>
+          <input type="number" id="exclude" step="0.01" min="0" value="3.50" placeholder="เช่น 2.50" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label for="coverageRate" class="block text-xs font-medium text-slate-600 mb-1">อัตราปกคลุม (ตร.ม./ลิตร)</label>
+          <input type="number" id="coverageRate" step="0.5" min="5" max="20" value="10" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
       </div>
 
-      <!-- เครดิตผู้สร้าง -->
-      <div style="margin-top:20px; font-size:0.85em; color:#666; text-align:center;">
+      <!-- Result Card -->
+      <div id="resultWrapper" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5" aria-live="polite">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="calculator" class="w-4 h-4 text-emerald-600"></i>
+            ประมาณการใช้สี
+          </h3>
+          <button id="copyResultBtn" type="button" class="inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span id="copyBtnText">คัดลอกสรุป</span>
+          </button>
+        </div>
+
+        <div id="paintResult" class="space-y-3"></div>
+
+        <div class="mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 leading-relaxed" id="noteBox" role="note">
+          <p class="mb-2">- <strong>หมายเหตุ:</strong> ปริมาณสีที่แสดงผลได้หักพื้นที่ประตู/หน้าต่างแล้ว (ถ้าใส่ค่า)</p>
+          <p class="font-bold text-amber-950 mb-1">สำหรับห้องใหม่</p>
+          <ul class="list-disc pl-4 space-y-0.5">
+            <li>ทาสีรองพื้นจำนวน 1 เที่ยว ทิ้งไว้อย่างน้อย 2 ชั่วโมง ก่อนทาสีทับหน้า</li>
+            <li>ทาสีทับหน้าจำนวน 2 เที่ยว โดยทาสีทับหน้ารอบแรกทิ้งไว้ 2 ชั่วโมง แล้วทาสีทับหน้ารอบที่ 2 เพื่อการกลบมิดที่ดีเยี่ยม</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Creator Credit -->
+      <div class="text-xs text-slate-500 text-center pb-2">
         สร้างโดย CTE-KNOT | สำหรับใช้งานใน CTE-HOME เท่านั้น
       </div>
+    </section>
+  </main>
 
-    </div>
-  </div>
+  <script>
+    (function () {
+      'use strict';
 
-  <script src="app.js" defer></script>
+      // --- State ---
+      let areas = [];
+      let nextId = 1;
+      let selectedId = null;
+      let wallColor = '#f1efe7';
+      let ceilingColor = '#ffffff';
+      let hideCeiling = false;
+      let autoRotate = false;
+
+      const GALLON_LITERS = 3.785;
+      const BUCKET_LITERS = 18.925; // 5 Gallons
+
+      // --- DOM Elements ---
+      const areaTypeEl = document.getElementById('areaType');
+      const addTitleEl = document.getElementById('addTitle');
+      const labelHeightEl = document.getElementById('labelHeight');
+      const widthEl = document.getElementById('width');
+      const heightEl = document.getElementById('height');
+      const addBtn = document.getElementById('addBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const loadSampleBtn = document.getElementById('loadSampleBtn');
+      const inputErrorEl = document.getElementById('inputError');
+      const wallListEl = document.getElementById('wallList');
+      const itemCountEl = document.getElementById('itemCount');
+      const coatCountEl = document.getElementById('coatCount');
+      const excludeEl = document.getElementById('exclude');
+      const coverageRateEl = document.getElementById('coverageRate');
+      const paintResultEl = document.getElementById('paintResult');
+      const hudNetAreaEl = document.getElementById('hudNetArea');
+      const hudSelectedBadgeEl = document.getElementById('hudSelectedBadge');
+      const empty3dOverlayEl = document.getElementById('empty3dOverlay');
+      const copyResultBtn = document.getElementById('copyResultBtn');
+      const copyBtnText = document.getElementById('copyBtnText');
+
+      const toggleCeilingBtn = document.getElementById('toggleCeilingBtn');
+      const toggleCeilingLabel = document.getElementById('toggleCeilingLabel');
+      const autoRotateBtn = document.getElementById('autoRotateBtn');
+      const camIsoBtn = document.getElementById('camIsoBtn');
+      const camTopBtn = document.getElementById('camTopBtn');
+      const camInsideBtn = document.getElementById('camInsideBtn');
+      const customWallColorEl = document.getElementById('customWallColor');
+      const customCeilingColorEl = document.getElementById('customCeilingColor');
+      const wallSwatchesEl = document.getElementById('wallSwatches');
+
+      // --- Three.js Setup ---
+      const viewport = document.getElementById('viewportContainer');
+      const canvas = document.getElementById('canvas3d');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a);
+      scene.fog = new THREE.Fog(0x0f172a, 22, 60);
+
+      const camera = new THREE.PerspectiveCamera(45, viewport.clientWidth / viewport.clientHeight, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      // Lights
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+      dirLight.position.set(8, 14, 10);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 1;
+      dirLight.shadow.camera.far = 35;
+      const d = 10;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+      fillLight.position.set(-8, 6, -8);
+      scene.add(fillLight);
+
+      // Floor & Grid
+      const gridHelper = new THREE.GridHelper(24, 24, 0x334155, 0x1e293b);
+      scene.add(gridHelper);
+
+      const floorGeo = new THREE.PlaneGeometry(24, 24);
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9, metalness: 0.05 });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.rotation.x = -Math.PI / 2;
+      floorMesh.position.y = -0.01;
+      floorMesh.receiveShadow = true;
+      scene.add(floorMesh);
+
+      const roomGroup = new THREE.Group();
+      scene.add(roomGroup);
+
+      // Interactive mesh registry for raycasting
+      let clickableMeshes = [];
+
+      // --- Custom Orbit Controls ---
+      let spherical = { theta: Math.PI / 4, phi: Math.PI / 3, radius: 11 };
+      let target = new THREE.Vector3(0, 1.3, 0);
+      let isDragging = false;
+      let prevPointer = { x: 0, y: 0 };
+      let pointerDownPos = { x: 0, y: 0 };
+      let activePointers = new Map();
+      let lastPinchDist = null;
+
+      function updateCameraFromSpherical() {
+        const sinPhi = Math.sin(spherical.phi);
+        camera.position.x = target.x + spherical.radius * sinPhi * Math.sin(spherical.theta);
+        camera.position.y = target.y + spherical.radius * Math.cos(spherical.phi);
+        camera.position.z = target.z + spherical.radius * sinPhi * Math.cos(spherical.theta);
+        camera.lookAt(target);
+      }
+
+      function setCameraPreset(preset) {
+        document.querySelectorAll('.cam-btn').forEach(btn => {
+          btn.classList.remove('bg-blue-600', 'text-white');
+          btn.classList.add('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+        });
+        const activeBtn = preset === 'iso' ? camIsoBtn : preset === 'top' ? camTopBtn : camInsideBtn;
+        activeBtn.classList.add('bg-blue-600', 'text-white');
+        activeBtn.classList.remove('bg-white', 'text-slate-700', 'border', 'border-slate-200');
+
+        if (preset === 'iso') {
+          target.set(0, 1.3, 0);
+          spherical = { theta: Math.PI / 4, phi: Math.PI / 3, radius: 10.5 };
+        } else if (preset === 'top') {
+          target.set(0, 0, 0);
+          spherical = { theta: 0, phi: 0.12, radius: 12 };
+        } else if (preset === 'inside') {
+          target.set(0, 1.4, 0);
+          spherical = { theta: Math.PI / 5, phi: Math.PI / 2.1, radius: 2.2 };
+        }
+        updateCameraFromSpherical();
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          isDragging = true;
+          prevPointer = { x: e.clientX, y: e.clientY };
+          pointerDownPos = { x: e.clientX, y: e.clientY };
+        } else if (activePointers.size === 2) {
+          isDragging = false;
+          const pts = Array.from(activePointers.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist !== null) {
+            const delta = lastPinchDist - dist;
+            spherical.radius = Math.max(1.5, Math.min(28, spherical.radius + delta * 0.03));
+            updateCameraFromSpherical();
+          }
+          lastPinchDist = dist;
+          return;
+        }
+
+        if (!isDragging) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+
+        spherical.theta -= dx * 0.008;
+        spherical.phi = Math.max(0.1, Math.min(Math.PI / 2 - 0.04, spherical.phi - dy * 0.008));
+        updateCameraFromSpherical();
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (activePointers.has(e.pointerId)) {
+          const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+          if (activePointers.size === 1 && moveDist < 5 && e.target === canvas) {
+            handleCanvasClick(e);
+          }
+          activePointers.delete(e.pointerId);
+        }
+        if (activePointers.size < 2) lastPinchDist = null;
+        if (activePointers.size === 0) isDragging = false;
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        spherical.radius = Math.max(1.5, Math.min(28, spherical.radius + e.deltaY * 0.01));
+        updateCameraFromSpherical();
+      }, { passive: false });
+
+      // Raycasting for clicking 3D walls/ceilings
+      const raycaster = new THREE.Raycaster();
+      const mouseNDC = new THREE.Vector2();
+
+      function handleCanvasClick(e) {
+        const rect = canvas.getBoundingClientRect();
+        mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(mouseNDC, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0) {
+          const hitId = hits[0].object.userData.areaId;
+          selectedId = (selectedId === hitId) ? null : hitId;
+        } else {
+          selectedId = null;
+        }
+        renderList();
+        rebuild3DRoom();
+      }
+
+      // Create dimension sprite texture
+      function makeLabelSprite(text, isSelected) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 64;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = isSelected ? 'rgba(37, 99, 235, 0.92)' : 'rgba(15, 23, 42, 0.82)';
+        ctx.beginPath();
+        ctx.roundRect(8, 8, 240, 48, 12);
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? '#93c5fd' : 'rgba(255,255,255,0.2)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 22px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 128, 33);
+
+        const tex = new THREE.CanvasTexture(c);
+        const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(1.8, 0.45, 1);
+        return sprite;
+      }
+
+      // --- Rebuild 3D Room Geometry ---
+      function rebuild3DRoom() {
+        while (roomGroup.children.length > 0) {
+          const child = roomGroup.children[0];
+          roomGroup.remove(child);
+        }
+        clickableMeshes = [];
+
+        const walls = areas.filter(a => a.type === 'wall');
+        const ceilings = areas.filter(a => a.type === 'ceiling');
+        const excludeArea = Math.max(0, parseFloat(excludeEl.value) || 0);
+
+        empty3dOverlayEl.classList.toggle('hidden', areas.length > 0);
+
+        const wallThickness = 0.12;
+        let maxH = 3.0;
+        if (walls.length > 0) {
+          maxH = Math.max(...walls.map(w => w.h));
+        }
+
+        // Smart Room Layout for up to 4 walls, or linear gallery if > 4 walls
+        if (walls.length > 0 && walls.length <= 4) {
+          const w0 = walls[0] ? walls[0].w : 4;
+          const w1 = walls[1] ? walls[1].w : w0;
+          const w2 = walls[2] ? walls[2].w : w0;
+          const w3 = walls[3] ? walls[3].w : w1;
+
+          const spanX = Math.max(w0, w2, 2);
+          const spanZ = Math.max(w1, w3, 2);
+
+          const innerFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(spanX, spanZ),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+          );
+          innerFloor.rotation.x = -Math.PI / 2;
+          innerFloor.position.y = 0.005;
+          innerFloor.receiveShadow = true;
+          roomGroup.add(innerFloor);
+
+          const placements = [
+            { x: 0, z: -spanZ / 2, rotY: 0 },
+            { x: spanX / 2, z: 0, rotY: -Math.PI / 2 },
+            { x: 0, z: spanZ / 2, rotY: Math.PI },
+            { x: -spanX / 2, z: 0, rotY: Math.PI / 2 }
+          ];
+
+          walls.forEach((wall, idx) => {
+            const p = placements[idx];
+            const isSel = wall.id === selectedId;
+            const mat = new THREE.MeshStandardMaterial({
+              color: new THREE.Color(wallColor),
+              roughness: 0.72,
+              metalness: 0.05,
+              emissive: isSel ? new THREE.Color(0x2563eb) : new THREE.Color(0x000000),
+              emissiveIntensity: isSel ? 0.25 : 0
+            });
+
+            const geo = new THREE.BoxGeometry(wall.w, wall.h, wallThickness);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(p.x, wall.h / 2, p.z);
+            mesh.rotation.y = p.rotY;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { areaId: wall.id };
+            roomGroup.add(mesh);
+            clickableMeshes.push(mesh);
+
+            const edges = new THREE.EdgesGeometry(geo);
+            const line = new THREE.LineSegments(
+              edges,
+              new THREE.LineBasicMaterial({ color: isSel ? 0x60a5fa : 0x475569 })
+            );
+            mesh.add(line);
+
+            const label = makeLabelSprite(`${wall.w.toFixed(2)}×${wall.h.toFixed(2)} ม.`, isSel);
+            label.position.set(p.x, wall.h + 0.35, p.z);
+            roomGroup.add(label);
+
+            if (idx === 0 && excludeArea > 0) {
+              const cutoutArea = Math.min(excludeArea, wall.w * wall.h * 0.75);
+              const aspect = 0.65;
+              const cutH = Math.min(wall.h * 0.85, Math.sqrt(cutoutArea / aspect));
+              const cutW = Math.min(wall.w * 0.85, cutoutArea / cutH);
+              const cutGeo = new THREE.BoxGeometry(cutW, cutH, wallThickness + 0.04);
+              const cutMat = new THREE.MeshStandardMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.65,
+                roughness: 0.2
+              });
+              const cutMesh = new THREE.Mesh(cutGeo, cutMat);
+              cutMesh.position.set(p.x, cutH / 2 + 0.05, p.z);
+              cutMesh.rotation.y = p.rotY;
+              roomGroup.add(cutMesh);
+            }
+          });
+        } else if (walls.length > 4) {
+          const spacing = 0.4;
+          const totalWidth = walls.reduce((s, w) => s + w.w + spacing, -spacing);
+          let cursorX = -totalWidth / 2;
+          walls.forEach((wall, idx) => {
+            const isSel = wall.id === selectedId;
+            const mat = new THREE.MeshStandardMaterial({
+              color: new THREE.Color(wallColor),
+              roughness: 0.72,
+              emissive: isSel ? new THREE.Color(0x2563eb) : new THREE.Color(0x000000),
+              emissiveIntensity: isSel ? 0.25 : 0
+            });
+            const geo = new THREE.BoxGeometry(wall.w, wall.h, wallThickness);
+            const mesh = new THREE.Mesh(geo, mat);
+            const cx = cursorX + wall.w / 2;
+            mesh.position.set(cx, wall.h / 2, 0);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { areaId: wall.id };
+            roomGroup.add(mesh);
+            clickableMeshes.push(mesh);
+
+            const edges = new THREE.EdgesGeometry(geo);
+            mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: isSel ? 0x60a5fa : 0x475569 })));
+
+            const label = makeLabelSprite(`${wall.w.toFixed(2)}×${wall.h.toFixed(2)} ม.`, isSel);
+            label.position.set(cx, wall.h + 0.35, 0);
+            roomGroup.add(label);
+
+            if (idx === 0 && excludeArea > 0) {
+              const cutoutArea = Math.min(excludeArea, wall.w * wall.h * 0.75);
+              const cutH = Math.min(wall.h * 0.85, Math.sqrt(cutoutArea / 0.65));
+              const cutW = Math.min(wall.w * 0.85, cutoutArea / cutH);
+              const cutMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(cutW, cutH, wallThickness + 0.04),
+                new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+              );
+              cutMesh.position.set(cx, cutH / 2 + 0.05, 0);
+              roomGroup.add(cutMesh);
+            }
+            cursorX += wall.w + spacing;
+          });
+        }
+
+        // Ceilings
+        if (!hideCeiling && ceilings.length > 0) {
+          ceilings.forEach((ceil, idx) => {
+            const isSel = ceil.id === selectedId;
+            const mat = new THREE.MeshStandardMaterial({
+              color: new THREE.Color(ceilingColor),
+              roughness: 0.8,
+              transparent: true,
+              opacity: 0.88,
+              side: THREE.DoubleSide,
+              emissive: isSel ? new THREE.Color(0x2563eb) : new THREE.Color(0x000000),
+              emissiveIntensity: isSel ? 0.25 : 0
+            });
+            const geo = new THREE.BoxGeometry(ceil.w, 0.08, ceil.h);
+            const mesh = new THREE.Mesh(geo, mat);
+            const yPos = walls.length > 0 ? maxH + 0.05 + idx * 0.25 : 2.8 + idx * 0.25;
+            mesh.position.set(0, yPos, 0);
+            mesh.castShadow = true;
+            mesh.userData = { areaId: ceil.id };
+            roomGroup.add(mesh);
+            clickableMeshes.push(mesh);
+
+            const edges = new THREE.EdgesGeometry(geo);
+            mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: isSel ? 0x60a5fa : 0x64748b })));
+
+            const label = makeLabelSprite(`ฝ้า ${ceil.w.toFixed(2)}×${ceil.h.toFixed(2)} ม.`, isSel);
+            label.position.set(0, yPos + 0.4, 0);
+            roomGroup.add(label);
+          });
+        }
+
+        // Update selected HUD badge
+        const selItem = areas.find(a => a.id === selectedId);
+        if (selItem) {
+          const typeTxt = selItem.type === 'wall' ? 'ผนัง' : 'ฝ้าเพดาน';
+          hudSelectedBadgeEl.textContent = `เลือก: ${typeTxt} (${selItem.w.toFixed(2)} × ${selItem.h.toFixed(2)} ม. = ${(selItem.w * selItem.h).toFixed(2)} ตร.ม.)`;
+          hudSelectedBadgeEl.classList.remove('hidden');
+        } else {
+          hudSelectedBadgeEl.classList.add('hidden');
+        }
+      }
+
+      // Animation Loop
+      function animate() {
+        requestAnimationFrame(animate);
+        if (autoRotate && !isDragging) {
+          spherical.theta += 0.004;
+          updateCameraFromSpherical();
+        }
+        renderer.render(scene, camera);
+      }
+
+      // Handle Resize
+      function handleResize() {
+        const w = viewport.clientWidth;
+        const h = viewport.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+      }
+      window.addEventListener('resize', handleResize);
+
+      // --- UI Logic ---
+      function updateTypeLabels() {
+        const isWall = areaTypeEl.value === 'wall';
+        addTitleEl.textContent = isWall ? 'เพิ่มผนัง' : 'เพิ่มฝ้าเพดาน';
+        labelHeightEl.textContent = isWall ? 'สูง (เมตร)' : 'ยาว (เมตร)';
+      }
+
+      function renderList() {
+        itemCountEl.textContent = areas.length;
+        wallListEl.innerHTML = '';
+
+        if (areas.length === 0) {
+          wallListEl.innerHTML = '<li class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">ยังไม่มีรายการพื้นที่</li>';
+          return;
+        }
+
+        areas.forEach((item, index) => {
+          const isSel = item.id === selectedId;
+          const li = document.createElement('li');
+          li.className = `flex items-center justify-between px-3 py-2 rounded-xl border text-sm cursor-pointer transition ${
+            isSel ? 'bg-blue-50 border-blue-400 ring-1 ring-blue-300' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+          }`;
+
+          const areaVal = (item.w * item.h).toFixed(2);
+          const badgeClass = item.type === 'wall' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-800';
+          const badgeText = item.type === 'wall' ? 'ผนัง' : 'ฝ้า';
+
+          li.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${badgeClass}">${badgeText} #${index + 1}</span>
+              <span class="font-medium text-slate-700 truncate">${item.w.toFixed(2)} × ${item.h.toFixed(2)} ม.</span>
+              <span class="text-xs text-slate-500">(${areaVal} ตร.ม.)</span>
+            </div>
+            <button type="button" data-remove="${item.id}" class="p-1 text-slate-400 hover:text-rose-600 rounded-md transition" title="ลบรายการ">
+              <i data-lucide="x" class="w-4 h-4 pointer-events-none"></i>
+            </button>
+          `;
+
+          li.addEventListener('click', (e) => {
+            const removeBtn = e.target.closest('[data-remove]');
+            if (removeBtn) {
+              const idToRemove = Number(removeBtn.getAttribute('data-remove'));
+              areas = areas.filter(a => a.id !== idToRemove);
+              if (selectedId === idToRemove) selectedId = null;
+              renderAll();
+              return;
+            }
+            selectedId = (selectedId === item.id) ? null : item.id;
+            renderList();
+            rebuild3DRoom();
+          });
+
+          wallListEl.appendChild(li);
+        });
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function formatContainers(liters) {
+        if (liters <= 0) return '0 ลิตร';
+        const buckets = Math.floor(liters / BUCKET_LITERS);
+        const remAfterBuckets = liters - buckets * BUCKET_LITERS;
+        const gallons = Math.ceil(remAfterBuckets / GALLON_LITERS);
+        const parts = [];
+        if (buckets > 0) parts.push(`${buckets} ถัง (5 แกลลอน)`);
+        if (gallons > 0) parts.push(`${gallons} แกลลอน`);
+        return parts.join(' + ') || '1 แกลลอน';
+      }
+
+      function calculatePaint() {
+        const wallArea = areas.filter(a => a.type === 'wall').reduce((sum, a) => sum + a.w * a.h, 0);
+        const ceilingArea = areas.filter(a => a.type === 'ceiling').reduce((sum, a) => sum + a.w * a.h, 0);
+        const totalGross = wallArea + ceilingArea;
+        const excludeArea = Math.max(0, parseFloat(excludeEl.value) || 0);
+        const netArea = Math.max(0, totalGross - excludeArea);
+        const coats = Math.max(1, parseInt(coatCountEl.value, 10) || 2);
+        const coverage = Math.max(1, parseFloat(coverageRateEl.value) || 10);
+
+        hudNetAreaEl.textContent = netArea.toFixed(2);
+
+        const primerLiters = netArea / coverage;
+        const topcoatLiters = (netArea * coats) / coverage;
+        const totalLiters = primerLiters + topcoatLiters;
+
+        paintResultEl.innerHTML = `
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <div class="text-slate-500">พื้นที่ผนังรวม</div>
+              <div class="text-sm font-bold text-slate-800">${wallArea.toFixed(2)} ตร.ม.</div>
+            </div>
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <div class="text-slate-500">พื้นที่ฝ้าเพดานรวม</div>
+              <div class="text-sm font-bold text-slate-800">${ceilingArea.toFixed(2)} ตร.ม.</div>
+            </div>
+            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <div class="text-slate-500">หักประตู/หน้าต่าง</div>
+              <div class="text-sm font-bold text-rose-600">-${excludeArea.toFixed(2)} ตร.ม.</div>
+            </div>
+            <div class="bg-blue-50 p-2.5 rounded-xl border border-blue-200">
+              <div class="text-blue-700 font-medium">พื้นที่ทาสีสุทธิ</div>
+              <div class="text-sm font-bold text-blue-900">${netArea.toFixed(2)} ตร.ม.</div>
+            </div>
+          </div>
+
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-emerald-900 font-medium">สีรองพื้น (1 เที่ยว)</span>
+              <span class="font-bold text-emerald-800">${primerLiters.toFixed(2)} ลิตร <span class="text-xs font-normal text-emerald-700">(${formatContainers(primerLiters)})</span></span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-emerald-900 font-medium">สีทับหน้า (${coats} เที่ยว)</span>
+              <span class="font-bold text-emerald-800">${topcoatLiters.toFixed(2)} ลิตร <span class="text-xs font-normal text-emerald-700">(${formatContainers(topcoatLiters)})</span></span>
+            </div>
+            <div class="pt-2 border-t border-emerald-200/80 flex items-center justify-between text-sm">
+              <span class="font-bold text-emerald-950">รวมปริมาณสีทั้งหมด</span>
+              <span class="text-base font-extrabold text-emerald-700">${totalLiters.toFixed(2)} ลิตร</span>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAll() {
+        renderList();
+        calculatePaint();
+        rebuild3DRoom();
+      }
+
+      function addArea() {
+        const w = parseFloat(widthEl.value);
+        const h = parseFloat(heightEl.value);
+        if (!w || w <= 0 || !h || h <= 0) {
+          inputErrorEl.textContent = 'กรุณากรอกความกว้างและความสูง/ยาวให้มากกว่า 0';
+          inputErrorEl.classList.remove('hidden');
+          return;
+        }
+        inputErrorEl.classList.add('hidden');
+        areas.push({
+          id: nextId++,
+          type: areaTypeEl.value,
+          w: w,
+          h: h
+        });
+        widthEl.value = '';
+        heightEl.value = '';
+        widthEl.focus();
+        renderAll();
+      }
+
+      function loadSampleRoom() {
+        areas = [
+          { id: nextId++, type: 'wall', w: 5.0, h: 3.0 },
+          { id: nextId++, type: 'wall', w: 4.0, h: 3.0 },
+          { id: nextId++, type: 'wall', w: 5.0, h: 3.0 },
+          { id: nextId++, type: 'wall', w: 4.0, h: 3.0 },
+          { id: nextId++, type: 'ceiling', w: 5.0, h: 4.0 }
+        ];
+        excludeEl.value = '3.50';
+        coatCountEl.value = '2';
+        coverageRateEl.value = '10';
+        selectedId = null;
+        renderAll();
+        setCameraPreset('iso');
+      }
+
+      // --- Event Listeners ---
+      areaTypeEl.addEventListener('change', updateTypeLabels);
+      addBtn.addEventListener('click', addArea);
+      [widthEl, heightEl].forEach(el => {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') addArea();
+        });
+      });
+
+      clearBtn.addEventListener('click', () => {
+        areas = [];
+        selectedId = null;
+        excludeEl.value = '0';
+        inputErrorEl.classList.add('hidden');
+        renderAll();
+      });
+
+      loadSampleBtn.addEventListener('click', loadSampleRoom);
+
+      [coatCountEl, excludeEl, coverageRateEl].forEach(el => {
+        el.addEventListener('input', () => {
+          calculatePaint();
+          rebuild3DRoom();
+        });
+      });
+
+      wallSwatchesEl.querySelectorAll('.swatch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          wallSwatchesEl.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          wallColor = btn.getAttribute('data-color');
+          customWallColorEl.value = wallColor;
+          rebuild3DRoom();
+        });
+      });
+
+      customWallColorEl.addEventListener('input', (e) => {
+        wallSwatchesEl.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('active'));
+        wallColor = e.target.value;
+        rebuild3DRoom();
+      });
+
+      customCeilingColorEl.addEventListener('input', (e) => {
+        ceilingColor = e.target.value;
+        rebuild3DRoom();
+      });
+
+      camIsoBtn.addEventListener('click', () => setCameraPreset('iso'));
+      camTopBtn.addEventListener('click', () => setCameraPreset('top'));
+      camInsideBtn.addEventListener('click', () => setCameraPreset('inside'));
+
+      toggleCeilingBtn.addEventListener('click', () => {
+        hideCeiling = !hideCeiling;
+        toggleCeilingLabel.textContent = hideCeiling ? 'แสดงฝ้า' : 'ซ่อนฝ้า';
+        toggleCeilingBtn.classList.toggle('bg-blue-50', hideCeiling);
+        toggleCeilingBtn.classList.toggle('border-blue-300', hideCeiling);
+        rebuild3DRoom();
+      });
+
+      autoRotateBtn.addEventListener('click', () => {
+        autoRotate = !autoRotate;
+        autoRotateBtn.classList.toggle('bg-blue-600', autoRotate);
+        autoRotateBtn.classList.toggle('text-white', autoRotate);
+        autoRotateBtn.classList.toggle('bg-white', !autoRotate);
+        autoRotateBtn.classList.toggle('text-slate-700', !autoRotate);
+      });
+
+      copyResultBtn.addEventListener('click', () => {
+        const wallArea = areas.filter(a => a.type === 'wall').reduce((sum, a) => sum + a.w * a.h, 0);
+        const ceilingArea = areas.filter(a => a.type === 'ceiling').reduce((sum, a) => sum + a.w * a.h, 0);
+        const excludeArea = Math.max(0, parseFloat(excludeEl.value) || 0);
+        const netArea = Math.max(0, wallArea + ceilingArea - excludeArea);
+        const coats = Math.max(1, parseInt(coatCountEl.value, 10) || 2);
+        const coverage = Math.max(1, parseFloat(coverageRateEl.value) || 10);
+        const primerLiters = netArea / coverage;
+        const topcoatLiters = (netArea * coats) / coverage;
+
+        const text = [
+          '🎨 สรุปคำนวณปริมาณสี (CTE-HOME 3D)',
+          `- พื้นที่ผนังรวม: ${wallArea.toFixed(2)} ตร.ม.`,
+          `- พื้นที่ฝ้าเพดานรวม: ${ceilingArea.toFixed(2)} ตร.ม.`,
+          `- หักประตู/หน้าต่าง: ${excludeArea.toFixed(2)} ตร.ม.`,
+          `- พื้นที่ทาสีสุทธิ: ${netArea.toFixed(2)} ตร.ม.`,
+          `• สีรองพื้น (1 เที่ยว): ${primerLiters.toFixed(2)} ลิตร (${formatContainers(primerLiters)})`,
+          `• สีทับหน้า (${coats} เที่ยว): ${topcoatLiters.toFixed(2)} ลิตร (${formatContainers(topcoatLiters)})`,
+          `• รวมทั้งหมด: ${(primerLiters + topcoatLiters).toFixed(2)} ลิตร`
+        ].join('\n');
+
+        const onCopied = () => {
+          copyBtnText.textContent = 'คัดลอกแล้ว!';
+          setTimeout(() => { copyBtnText.textContent = 'คัดลอกสรุป'; }, 1800);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(onCopied).catch(() => {
+            fallbackCopy(text, onCopied);
+          });
+        } else {
+          fallbackCopy(text, onCopied);
+        }
+      });
+
+      function fallbackCopy(text, cb) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (err) {}
+        document.body.removeChild(ta);
+        cb();
+      }
+
+      // --- Init ---
+      window.addEventListener('load', () => {
+        if (window.lucide) lucide.createIcons();
+        updateTypeLabels();
+        loadSampleRoom();
+        handleResize();
+        animate();
+      });
+    })();
+  </script>
 </body>
 </html>
